@@ -1,4 +1,4 @@
-import { SYSTEM_PROMPT } from "./persona";
+import { buildSystemPrompt } from "./persona";
 import { checkRateLimit, clientIp } from "./ratelimit";
 import { logChat } from "./chatlog";
 
@@ -137,7 +137,7 @@ export default async function handler(request: Request): Promise<Response> {
             system: [
               {
                 type: "text",
-                text: SYSTEM_PROMPT,
+                text: buildSystemPrompt(),
                 cache_control: { type: "ephemeral" },
               },
             ],

@@ -18,6 +18,11 @@ export function Experience() {
       <h2 className="mb-[18px] text-[13.5px] font-medium text-white">Experience</h2>
       <div className="flex flex-col gap-[18px]">
         <Row
+          title="IT Operation · BMW Financial Services Korea"
+          meta="Jan 2027 –"
+          right="Seoul"
+        />
+        <Row
           title="Full-stack Developer Intern · Depart"
           meta="Internship | Jul 2026 – Aug 2026"
           right="Seoul, Onsite"
@@ -88,6 +93,12 @@ export function Certification() {
       <h2 className="mb-[18px] text-[13.5px] font-medium text-white">Certifications</h2>
       <div className="flex flex-col gap-[18px]">
         <Row title="Back-End Developer — ABAP Cloud" meta="Issued Feb 2026" right="SAP" />
+        <Row
+          title="Engineer Information Processing · 정보처리기사"
+          meta="National Technical Qualification"
+          right="HRD Korea"
+        />
+        <Row title="SQL Developer · SQLD" meta="Data Expert Qualification" right="K-DATA" />
         <Row title="OPIc — IH" meta="Issued Sep 2026 · valid through Sep 2028" right="ACTFL" />
       </div>
     </section>

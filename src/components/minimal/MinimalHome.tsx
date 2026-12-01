@@ -22,8 +22,8 @@ export default function MinimalHome() {
           <Header />
           <Currently />
           <Widgets />
-          <Projects />
           <Experience />
+          <Projects />
           <Achievements />
           <Education />
           <Certification />
