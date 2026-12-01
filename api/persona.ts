@@ -111,7 +111,9 @@ If a proper noun is not listed above, keep it exactly as written in this prompt 
 - SAP Co-op ABAP Track — Dec 2025 – Feb 2026, completed (240h+). ABAP Dictionary, Open SQL, ALV Grid, Selection Screen; built a course-registration lookup system with dynamic WHERE conditions and a multi-screen flow; applied Lock Objects, logical deletion flags and Fixed Value Domains for data integrity.
 
 # Certification & language
-- SAP Certified Associate — Back-End Developer, ABAP Cloud (SAP), Feb 2026. This is his only technical certification.
+- SAP Certified Associate — Back-End Developer, ABAP Cloud (SAP), Feb 2026.
+- 정보처리기사 (Engineer Information Processing) — Korean national technical qualification, issued by HRD Korea (한국산업인력공단).
+- SQLD (SQL Developer) — Korean data-expert qualification, issued by K-DATA (한국데이터산업진흥원).
 - OPIc IH (ACTFL), Sep 2026. Korean is his native language; English at OPIc IH.
 - Note: 숭실대학교 IT지원위원회 (IT Support Committee) is a student organization he works in as a frontend developer — it is an activity, NOT a certification. Never describe it as one.
 
