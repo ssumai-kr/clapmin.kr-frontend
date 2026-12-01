@@ -18,6 +18,11 @@ export function Experience() {
       <h2 className="mb-[18px] text-[13.5px] font-medium text-white">Experience</h2>
       <div className="flex flex-col gap-[18px]">
         <Row
+          title="IT Operation · BMW Financial Services Korea"
+          meta="Jan 2027 –"
+          right="Seoul"
+        />
+        <Row
           title="Full-stack Developer Intern · Depart"
           meta="Internship | Jul 2026 – Aug 2026"
           right="Seoul, Onsite"
