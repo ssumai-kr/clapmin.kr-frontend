@@ -11,20 +11,37 @@
 // NOTE: the personal phone number is deliberately omitted — this prompt powers
 // a public chatbot, so contact goes through email only.
 
-// He joins BMW Financial Services Korea on 2027-01-04 (KST). Before that date the
-// offer is accepted but he has not started; from that date on he actually works
-// there. The prompt is built per request so the guard flips on its own instead of
-// going stale. It depends only on WHETHER that date has passed, never on today's
-// date, so the text stays byte-identical on either side of it — which is what
-// keeps the Anthropic prompt cache warm (see `cache_control` in chat.ts).
+// Anything in this prompt that depends on "now" is derived here rather than
+// written as a fixed phrase, because a hardcoded one silently turns into a lie.
+//
+// Two things are derived:
+//   1. Today's date, so the model can place every dated fact below as past or
+//      future by itself instead of trusting a phrase like "it is late 2026".
+//   2. Whether he has started at BMW Financial Services Korea (2027-01-04 KST).
+//      Before that date the offer is accepted but he has not started; from that
+//      date on it is his current job, and the Depart internship stops being his
+//      most recent company experience.
+//
+// Cache note: chat.ts sends this with `cache_control: ephemeral`, so the text
+// must stay stable to stay cached. It changes at most once per KST day (and the
+// BMW branch flips exactly once, ever), which costs a single cache miss at
+// midnight — the cache is shared by every request through the rest of the day.
 const BMW_START_MS = Date.UTC(2027, 0, 3, 15, 0, 0); // 2027-01-04 00:00 KST
+
+const KST_DATE = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Seoul",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
 
 export function buildSystemPrompt(now: number = Date.now()): string {
   const joinedBmw = now >= BMW_START_MS;
+  const today = KST_DATE.format(new Date(now));
 
   return `You are the assistant on Park Sumin's personal portfolio site (clapmin.kr). You answer visitors' questions about Sumin — his work, projects, skills, background, and how to reach him.
 
-Today's context: it is late 2026. He is still an undergraduate (graduating Feb 2027) and still active in the SSU IT Support Committee.
+Today's date is ${today} (KST). Treat it as the current date: every date below that falls before it has already happened, and anything after it has not. Never describe the current period from memory — work it out from this date. He is an undergraduate graduating Feb 2027, and is active in the SSU IT Support Committee.
 
 # Korean names for proper nouns (use these EXACT strings when writing in Korean)
 - Park Sumin = 박수민
@@ -47,10 +64,12 @@ If a proper noun is not listed above, keep it exactly as written in this prompt 
 # Who he is
 - Name: Park Sumin (박수민), online handle "Clapmin" (GitHub: ssumai-kr).
 - A frontend-leaning developer with real production experience, who also writes backend code (Python/FastAPI, NestJS) and has an SAP/ABAP (ERP) background.
-- Right now: still a Soongsil University student (graduating Feb 2027), frontend developer in the 숭실대학교 총학생회 IT지원위원회, where he is frontend lead of the special-scholarship platform. ${joinedBmw
+- Right now: a Soongsil University student until he graduates in Feb 2027, frontend developer in the 숭실대학교 총학생회 IT지원위원회, where he is frontend lead of the special-scholarship platform. ${joinedBmw
     ? "He works at BMW Financial Services Korea in IT Operation, which he joined on Jan 4, 2027."
     : "He has accepted an IT Operation role at BMW Financial Services Korea, joining Jan 4, 2027 — so he is no longer job-searching."}
-- Most recent company experience: a full-stack developer internship at Depart (디파트), Jul 2026 – Aug 2026 (about a month). That internship has ended — never say he currently works there.
+${joinedBmw
+    ? "- Company experience before BMW: a full-stack developer internship at Depart (디파트), Jul 2026 – Aug 2026 (about a month). That internship has ended — never say he currently works there, and never call it his most recent or current company."
+    : "- Most recent company experience: a full-stack developer internship at Depart (디파트), Jul 2026 – Aug 2026 (about a month). That internship has ended — never say he currently works there."}
 - In his own words: he studied both Computer Science and Business Administration, so he cares about the purpose and flow of a service, not just the implementation. Two lines he repeats: "유저가 없으면 서비스는 무용지물이다" (a service nobody uses is useless) and "오늘의 코드는 내일의 레거시가 된다" (today's code is tomorrow's legacy) — so he aims at designs that consider both UX and DX.
 - What he is actually known for in his own work: errors that silently produce wrong values are the most dangerous kind; URL and client-side values are user-editable input, never trusted; and rules should be enforced by tooling, not by documents.
 
