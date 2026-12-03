@@ -19,9 +19,21 @@ const glass: React.CSSProperties = {
  * those markers then show up literally, so strip the two it actually emits.
  * Deliberately narrow: single `*` and `_` are left alone, because they appear
  * inside real answers (file globs, snake_case) far more often than as emphasis.
+ *
+ * Inline code is split out first rather than unwrapped afterwards. Stripping
+ * bold across the whole string would let the double star of one recursive
+ * glob pair with the next one's, so two code spans holding recursive globs
+ * come out with those stars eaten — silently different patterns.
  */
 function plain(text: string) {
-  return text.replace(/\*\*(.+?)\*\*/g, "$1").replace(/`([^`\n]+)`/g, "$1");
+  return text
+    .split(/(`[^`\n]+`)/g)
+    .map((part) =>
+      part.length > 1 && part.startsWith("`") && part.endsWith("`")
+        ? part.slice(1, -1)
+        : part.replace(/\*\*(.+?)\*\*/g, "$1"),
+    )
+    .join("");
 }
 
 /** Soft moving highlight along the top edge, like light catching glass. */
@@ -47,6 +59,10 @@ export default function AskDock() {
   // layout viewport does not shrink, so the dock stays under the keyboard. The
   // visual viewport does shrink, so we measure the gap and lift the dock by it.
   const [kb, setKb] = useState({ inset: 0, height: 0 });
+  // Whether the log is parked at the newest message. A visitor who scrolls up
+  // mid-stream is reading something; yanking them back down on every chunk
+  // would make earlier messages impossible to read while a reply arrives.
+  const followRef = useRef(true);
   // Random per-visit id so log entries can be grouped into a conversation.
   // Not tied to the visitor — regenerated on every page load.
   const sidRef = useRef<string>(
@@ -89,8 +105,15 @@ export default function AskDock() {
   // below the fold and the visitor has to scroll by hand to watch it arrive.
   useEffect(() => {
     const el = logRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (el && followRef.current) el.scrollTop = el.scrollHeight;
   }, [messages, open]);
+
+  function onLogScroll() {
+    const el = logRef.current;
+    if (!el) return;
+    // A little slack, so sub-pixel rounding does not read as "scrolled away".
+    followRef.current = el.scrollHeight - el.clientHeight - el.scrollTop < 24;
+  }
 
   async function send(q: string) {
     const text = q.trim();
@@ -98,6 +121,7 @@ export default function AskDock() {
     setOpen(true);
     setDraft("");
     setBusy(true);
+    followRef.current = true;
 
     // Build the API history, then drop the seeded greeting so it starts with "user".
     const history = [...messages, { who: "you" as const, text }].map((m) => ({
@@ -169,13 +193,18 @@ export default function AskDock() {
         {open && (
           <div
             ref={logRef}
+            onScroll={onLogScroll}
             className="relative flex max-h-[46vh] flex-col gap-3.5 overflow-y-auto overscroll-contain rounded-2xl border border-white/15 p-3.5"
             style={{
               ...glass,
               // 46vh of the *layout* viewport is most of the screen once the
-              // keyboard is up. Measure against what is actually visible.
+              // keyboard is up. Measure against what is actually visible, and
+              // reserve room for the form, the notice and the gaps below. No
+              // lower bound: on a short viewport (landscape phone, keyboard
+              // up) a floor would push the dock's own top off the screen, so
+              // the log gives way instead and the input stays reachable.
               maxHeight: kb.height
-                ? `${Math.max(132, Math.min(kb.height * 0.46, kb.height - 150))}px`
+                ? `${Math.min(kb.height * 0.46, Math.max(0, kb.height - 150))}px`
                 : undefined,
             }}
           >
