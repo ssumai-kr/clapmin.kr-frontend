@@ -13,6 +13,17 @@ const glass: React.CSSProperties = {
     "inset 0 1px 0 0 rgba(255,255,255,0.35), inset 0 0 0 1px rgba(255,255,255,0.04), 0 12px 40px -8px rgba(0,0,0,0.55)",
 };
 
+/**
+ * The bubble renders raw text by design (no Markdown), and the system prompt
+ * tells the model so. It still slips in **bold** and `code` now and then, and
+ * those markers then show up literally, so strip the two it actually emits.
+ * Deliberately narrow: single `*` and `_` are left alone, because they appear
+ * inside real answers (file globs, snake_case) far more often than as emphasis.
+ */
+function plain(text: string) {
+  return text.replace(/\*\*(.+?)\*\*/g, "$1").replace(/`([^`\n]+)`/g, "$1");
+}
+
 /** Soft moving highlight along the top edge, like light catching glass. */
 function Sheen({ rounded }: { rounded: string }) {
   return (
@@ -31,6 +42,11 @@ export default function AskDock() {
     { who: "ai", text: "Hi — I'm Sumin's assistant. Ask me about his work, stack, or projects." },
   ]);
   const inputRef = useRef<HTMLInputElement>(null);
+  const logRef = useRef<HTMLDivElement>(null);
+  // On phones the software keyboard covers a `position: fixed` bottom bar: the
+  // layout viewport does not shrink, so the dock stays under the keyboard. The
+  // visual viewport does shrink, so we measure the gap and lift the dock by it.
+  const [kb, setKb] = useState({ inset: 0, height: 0 });
   // Random per-visit id so log entries can be grouped into a conversation.
   // Not tied to the visitor — regenerated on every page load.
   const sidRef = useRef<string>(
@@ -51,6 +67,30 @@ export default function AskDock() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const sync = () =>
+      setKb({
+        inset: Math.max(0, window.innerHeight - vv.height - vv.offsetTop),
+        height: vv.height,
+      });
+    sync();
+    vv.addEventListener("resize", sync);
+    vv.addEventListener("scroll", sync);
+    return () => {
+      vv.removeEventListener("resize", sync);
+      vv.removeEventListener("scroll", sync);
+    };
+  }, []);
+
+  // Streamed replies grow the log downward; without this the newest text sits
+  // below the fold and the visitor has to scroll by hand to watch it arrive.
+  useEffect(() => {
+    const el = logRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [messages, open]);
 
   async function send(q: string) {
     const text = q.trim();
@@ -118,25 +158,44 @@ export default function AskDock() {
   }
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center px-4 pb-[22px]">
+    <div
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center px-4 pb-[calc(22px+env(safe-area-inset-bottom))]"
+      style={{
+        transform: kb.inset > 0 ? `translateY(-${kb.inset}px)` : undefined,
+        transition: "transform .18s ease-out",
+      }}
+    >
       <div className="pointer-events-auto flex w-full max-w-[560px] flex-col gap-2.5">
         {open && (
           <div
-            className="relative flex max-h-[46vh] flex-col gap-3.5 overflow-y-auto rounded-2xl border border-white/15 p-3.5"
-            style={glass}
+            ref={logRef}
+            className="relative flex max-h-[46vh] flex-col gap-3.5 overflow-y-auto overscroll-contain rounded-2xl border border-white/15 p-3.5"
+            style={{
+              ...glass,
+              // 46vh of the *layout* viewport is most of the screen once the
+              // keyboard is up. Measure against what is actually visible.
+              maxHeight: kb.height
+                ? `${Math.max(132, Math.min(kb.height * 0.46, kb.height - 150))}px`
+                : undefined,
+            }}
           >
             <Sheen rounded="rounded-t-2xl" />
             <div className="flex items-center justify-between">
               <span className="font-mono text-[9.5px] tracking-[0.14em] text-white/40">ASK ABOUT ME</span>
-              <button onClick={() => setOpen(false)} className="text-[11.5px] text-white/40 hover:text-white">
-                esc
+              <button
+                onClick={() => setOpen(false)}
+                aria-label="Close"
+                className="-mr-1.5 flex h-9 w-9 items-center justify-center rounded-full text-[15px] text-white/40 hover:text-white sm:mr-0 sm:h-auto sm:w-auto sm:text-[11.5px]"
+              >
+                <span aria-hidden className="sm:hidden">✕</span>
+                <span aria-hidden className="hidden sm:inline">esc</span>
               </button>
             </div>
             {messages.map((m, i) => (m.text === "" ? null : (
               <div key={i} className="flex items-start gap-2.5">
                 <span className="min-w-[26px] pt-[3px] font-mono text-[10.5px] text-white/30">{m.who}</span>
                 <p className={`whitespace-pre-wrap text-[13px] leading-[1.7] [text-wrap:pretty] ${m.who === "you" ? "text-white" : "text-white/60"}`}>
-                  {m.text}
+                  {m.who === "ai" ? plain(m.text) : m.text}
                 </p>
               </div>
             )))}
@@ -149,7 +208,7 @@ export default function AskDock() {
                   <button
                     key={s}
                     onClick={() => send(s)}
-                    className="rounded-full border border-white/[0.08] bg-white/5 px-[11px] py-[5px] text-[11.5px] text-white/60 hover:bg-white/10 hover:text-white"
+                    className="rounded-full border border-white/[0.08] bg-white/5 px-3 py-2 text-[12.5px] text-white/60 hover:bg-white/10 hover:text-white sm:px-[11px] sm:py-[5px] sm:text-[11.5px]"
                   >
                     {s}
                   </button>
@@ -175,14 +234,19 @@ export default function AskDock() {
             onChange={(e) => setDraft(e.target.value)}
             onFocus={() => setOpen(true)}
             placeholder="Ask me anything"
-            className="min-w-0 flex-1 bg-transparent text-[13.5px] text-white outline-none placeholder:text-white/40"
+            enterKeyHint="send"
+            autoComplete="off"
+            // 16px is the threshold below which iOS Safari zooms the page in on
+            // focus and leaves it zoomed; the desktop size is restored at sm.
+            className="min-w-0 flex-1 bg-transparent text-[16px] text-white outline-none placeholder:text-white/40 sm:text-[13.5px]"
           />
-          <span className="flex-shrink-0 rounded-md border border-white/25 px-1.5 py-0.5 font-mono text-[10.5px] text-white/50">
+          <span className="hidden flex-shrink-0 rounded-md border border-white/25 px-1.5 py-0.5 font-mono text-[10.5px] text-white/50 sm:block">
             ⌘K
           </span>
           <button
             type="submit"
-            className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-white text-[13px] text-[#171717] hover:bg-white/80"
+            aria-label="Send"
+            className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-white text-[15px] text-[#171717] hover:bg-white/80 sm:h-7 sm:w-7 sm:text-[13px]"
           >
             ↑
           </button>
