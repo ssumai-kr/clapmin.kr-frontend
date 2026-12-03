@@ -20,20 +20,24 @@ const glass: React.CSSProperties = {
  * Deliberately narrow: single `*` and `_` are left alone, because they appear
  * inside real answers (file globs, snake_case) far more often than as emphasis.
  *
- * Inline code is split out first rather than unwrapped afterwards. Stripping
- * bold across the whole string would let the double star of one recursive
- * glob pair with the next one's, so two code spans holding recursive globs
- * come out with those stars eaten — silently different patterns.
+ * Inline code is parked behind placeholders before bold is stripped, rather
+ * than split apart or unwrapped first. Two spans each holding a recursive
+ * glob would otherwise lend their stars to each other and come out as
+ * different patterns, while splitting instead would strand the markers of a
+ * bold run that encloses a span. Masking handles both: the stars inside a
+ * span are invisible to the bold pass, and a run spanning one still matches.
  */
 function plain(text: string) {
-  return text
-    .split(/(`[^`\n]+`)/g)
-    .map((part) =>
-      part.length > 1 && part.startsWith("`") && part.endsWith("`")
-        ? part.slice(1, -1)
-        : part.replace(/\*\*(.+?)\*\*/g, "$1"),
-    )
-    .join("");
+  const spans: string[] = [];
+  const masked = text
+    // A literal NUL would collide with the placeholders below. It has no
+    // business in a chat reply, so drop it rather than escape around it.
+    .replace(/\0/g, "")
+    .replace(/`([^`\n]+)`/g, (_m, inner: string) => `\0${spans.push(inner) - 1}\0`);
+
+  return masked
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/\0(\d+)\0/g, (m, i: string) => spans[Number(i)] ?? m);
 }
 
 /** Soft moving highlight along the top edge, like light catching glass. */
