@@ -14,9 +14,9 @@ export default function Currently() {
         platform, and rebuilding the chat box below into a Claude-backed assistant.
       </p>
       <p className="mb-4 text-[13.5px] leading-[1.75] text-white/55 [text-wrap:pretty]">
-        I care about the seam between front and back: how it looks, how it holds up under real
-        traffic, and how it feels to use. I sweat the small stuff — motion, load states, the edges
-        of a layout — as much as the architecture underneath it.
+        What pulls me in is the messy half of the work — a process scattered across spreadsheets,
+        group chats and somebody's head — and moving it into a system that carries the rules
+        itself, so they hold because the system enforces them, not because someone remembered.
       </p>
       <button
         onClick={() => {
